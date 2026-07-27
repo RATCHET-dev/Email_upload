@@ -1,0 +1,33 @@
+[
+  {
+    "name": "students",
+    "type": "base",
+    "schema": [
+      { "name": "email", "type": "email", "required": true },
+      { "name": "domain_tag", "type": "select", "required": true,
+        "options": { "values": ["aun.edu.ng", "gmail.com", "yahoo.com", "other"] } },
+      { "name": "school", "type": "select", "required": true,
+        "options": { "values": ["Engineering", "Arts & Sciences", "Business", "Law"] } },
+      { "name": "source", "type": "select",
+        "options": { "values": ["pasted_text", "image_ocr"] } }
+    ],
+    "listRule": "@request.auth.school = school",
+    "viewRule": "@request.auth.school = school",
+    "createRule": "@request.auth.id != ''",
+    "updateRule": "@request.auth.school = school",
+    "deleteRule": "@request.auth.school = school"
+  },
+  {
+    "name": "deans",
+    "type": "auth",
+    "schema": [
+      { "name": "school", "type": "select", "required": true,
+        "options": { "values": ["Engineering", "Arts & Sciences", "Business", "Law"] } }
+    ],
+    "listRule": null,
+    "viewRule": "id = @request.auth.id",
+    "createRule": null,
+    "updateRule": "id = @request.auth.id",
+    "deleteRule": null
+  }
+]

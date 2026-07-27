@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Intake — Email Scan &amp; Register</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+  :root{
+    --ink:#12181b;
+    --paper:#eef1ee;
+    --line:#c7cdc8;
+    --signal:#2f6f4f;
+    --signal-dim:#e4ede8;
+    --warn:#a4472d;
+    --mono: 'IBM Plex Mono', monospace;
+    --disp: 'Space Grotesk', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:var(--disp); padding:32px 20px 80px;
+  }
+  .wrap{max-width:760px; margin:0 auto;}
+
+  header{border-bottom:2px solid var(--ink); padding-bottom:16px; margin-bottom:28px;}
+  .eyebrow{font-family:var(--mono); font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--signal); margin:0 0 6px;}
+  h1{font-size:28px; margin:0; font-weight:700; letter-spacing:-0.01em;}
+  .sub{font-family:var(--mono); font-size:13px; color:#5a625d; margin-top:8px;}
+
+  .panel{border:1px solid var(--line); background:#fff; border-radius:2px; padding:20px; margin-bottom:18px;}
+  .panel h2{font-size:14px; font-family:var(--mono); text-transform:uppercase; letter-spacing:.08em; margin:0 0 14px; display:flex; align-items:center; gap:8px;}
+  .step-n{display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; background:var(--ink); color:var(--paper); font-size:11px;}
+
+  .drop{
+    border:1.5px dashed var(--line); border-radius:2px; padding:24px;
+    text-align:center; font-family:var(--mono); font-size:13px; color:#5a625d;
+    cursor:pointer; transition:border-color .15s, background .15s;
+  }
+  .drop:hover, .drop.drag{border-color:var(--signal); background:var(--signal-dim);}
+  .drop input{display:none;}
+  .thumbs{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;}
+  .thumb{
+    width:56px; height:56px; border:1px solid var(--line); border-radius:2px;
+    display:flex; align-items:center; justify-content:center; font-family:var(--mono);
+    font-size:10px; background:var(--signal-dim); color:var(--signal); text-align:center;
+  }
+
+  select, textarea{
+    width:100%; font-family:var(--mono); font-size:13px; border:1px solid var(--line);
+    border-radius:2px; padding:10px; background:#fff; color:var(--ink);
+  }
+  select{appearance:none; background-image:linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%); background-position: calc(100% - 18px) center, calc(100% - 13px) center; background-size:5px 5px, 5px 5px; background-repeat:no-repeat;}
+  label.field{display:block; font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#5a625d; margin-bottom:6px;}
+
+  button.run{
+    width:100%; margin-top:16px; padding:13px; background:var(--ink); color:var(--paper);
+    border:none; border-radius:2px; font-family:var(--mono); font-size:13px; letter-spacing:.04em;
+    text-transform:uppercase; cursor:pointer; transition:background .15s;
+  }
+  button.run:hover{background:var(--signal);}
+  button.run:disabled{background:#9aa19c; cursor:not-allowed;}
+
+  .log{font-family:var(--mono); font-size:12px; line-height:1.7; color:#5a625d; min-height:20px; margin-top:14px;}
+  .log .ok{color:var(--signal);}
+  .log .warn{color:var(--warn);}
+
+  .roster{border-collapse:collapse; width:100%; font-family:var(--mono); font-size:12.5px;}
+  .roster th{text-align:left; font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:#5a625d; border-bottom:1px solid var(--ink); padding:6px 8px;}
+  .roster td{padding:7px 8px; border-bottom:1px solid var(--line);}
+  .tag{font-size:10px; padding:2px 6px; border-radius:10px; background:var(--signal-dim); color:var(--signal); text-transform:uppercase; letter-spacing:.04em;}
+  .empty{font-family:var(--mono); font-size:12.5px; color:#8b928c; padding:8px 2px;}
+
+  .note{font-family:var(--mono); font-size:11.5px; color:#8b928c; margin-top:24px; border-top:1px solid var(--line); padding-top:14px; line-height:1.6;}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/pocketbase@0.21.3/dist/pocketbase.umd.js"></script>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">Backed by PocketBase</p>
+    <h1>Email Scan → Register</h1>
+    <p class="sub">Upload screenshots of emails, pick a school, pull out addresses, add them to the roster.</p>
+  </header>
+
+  <div class="panel" id="serverPanel">
+    <h2><span class="step-n">·</span> PocketBase server</h2>
+    <label class="field">Server URL</label>
+    <input type="text" id="pbUrl" style="width:100%; font-family:var(--mono); font-size:13px; border:1px solid var(--line); border-radius:2px; padding:10px;" placeholder="https://your-pocketbase-instance.com" value="http://127.0.0.1:8090">
+    <button class="run" id="connectBtn" style="margin-top:10px;">Connect</button>
+    <div class="log" id="connLog"></div>
+    <p class="note" style="margin-top:14px; border-top:none; padding-top:0;">
+      Point this at your running PocketBase instance. See setup notes at the bottom of the page.
+    </p>
+  </div>
+
+  <div class="panel" id="loginPanel" style="display:none;">
+    <h2><span class="step-n">·</span> Dean login</h2>
+    <label class="field">Email</label>
+    <input type="text" id="loginEmail" style="width:100%; font-family:var(--mono); font-size:13px; border:1px solid var(--line); border-radius:2px; padding:10px;" placeholder="dean.engineering@aun.edu.ng">
+    <label class="field" style="margin-top:12px;">Password</label>
+    <input type="password" id="loginPass" style="width:100%; font-family:var(--mono); font-size:13px; border:1px solid var(--line); border-radius:2px; padding:10px;">
+    <button class="run" id="loginBtn">Log in</button>
+    <div class="log" id="loginLog"></div>
+    <p class="note" style="margin-top:14px; border-top:none; padding-top:0;">
+      Authenticates against the <code>deans</code> collection on your PocketBase server — real accounts, real passwords, each with a <code>school</code> field.
+    </p>
+  </div>
+
+  <div id="appBody" style="display:none;">
+  <div class="panel">
+    <h2><span class="step-n">·</span> Signed in as <span id="whoami" style="color:var(--signal);"></span></h2>
+    <button class="run" id="logoutBtn" style="background:#8b928c;">Log out</button>
+  </div>
+
+  <div class="panel">
+    <h2><span class="step-n">1</span> Upload email screenshots</h2>
+    <div class="drop" id="drop">
+      Drop images here, or click to choose files<br>(this demo doesn't really read pixels — see note below)
+      <input type="file" id="fileInput" accept="image/*" multiple>
+    </div>
+    <div class="thumbs" id="thumbs"></div>
+  </div>
+
+  <div class="panel">
+    <h2><span class="step-n">2</span> Or paste text directly</h2>
+    <label class="field">Raw text (from an email, a list, anything)</label>
+    <textarea id="rawText" rows="4" placeholder="Contact us at admissions@aun.edu.ng or student.name@aun.edu.ng for details..."></textarea>
+  </div>
+
+  <div class="panel">
+    <h2><span class="step-n">3</span> Assign school</h2>
+    <label class="field">Category (locked to your login)</label>
+    <select id="school" disabled></select>
+    <button class="run" id="runBtn">Scan &amp; Register</button>
+    <div class="log" id="log"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Roster <span style="font-weight:400; color:#8b928c;" id="count"></span></h2>
+    <table class="roster" id="rosterTable">
+      <thead><tr><th>Email</th><th>Domain</th><th>School</th><th>Time</th></tr></thead>
+      <tbody id="rosterBody"></tbody>
+    </table>
+    <div class="empty" id="emptyMsg">No students registered yet.</div>
+  </div>
+
+  <p class="note">
+    What's real here: the regex extraction, domain flagging, dean login, and every roster row — all read and written to your PocketBase database, so it persists across reloads and devices.<br>
+    Still simulated: image → text. Swap the placeholder OCR step for Tesseract.js or a server-side OCR call when you're ready.<br><br>
+    <b>Setup:</b> download PocketBase (pocketbase.io), run <code>./pocketbase serve</code>, open the admin UI, import <code>pb_schema.json</code> (Settings → Import collections), then create a dean account per school in the <code>deans</code> auth collection with a <code>school</code> field set. Enter your server URL above and log in.
+  </p>
+  </div><!-- /appBody -->
+
+</div>
+
+<script>
+const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+const SCHOOL_DOMAIN = 'aun.edu.ng';
+const EXTERNAL_DOMAINS = ['gmail.com','yahoo.com'];
+let uploadedCount = 0;
+let currentSchool = null;
+let pb = null;
+
+document.getElementById('connectBtn').addEventListener('click', async () => {
+  const url = document.getElementById('pbUrl').value.trim();
+  const log = document.getElementById('connLog');
+  if (!url) { log.innerHTML = `<div class="warn">› Enter a server URL.</div>`; return; }
+  try {
+    pb = new PocketBase(url);
+    await pb.health.check();
+    log.innerHTML = `<div class="ok">› Connected to ${url}</div>`;
+    document.getElementById('serverPanel').style.display = 'none';
+    document.getElementById('loginPanel').style.display = 'block';
+  } catch (err) {
+    log.innerHTML = `<div class="warn">› Could not reach that server. Check the URL and that PocketBase is running.</div>`;
+  }
+});
+
+document.getElementById('loginBtn').addEventListener('click', async () => {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass = document.getElementById('loginPass').value;
+  const log = document.getElementById('loginLog');
+  try {
+    const authData = await pb.collection('deans').authWithPassword(email, pass);
+    currentSchool = authData.record.school;
+    document.getElementById('loginPanel').style.display = 'none';
+    document.getElementById('appBody').style.display = 'block';
+    document.getElementById('whoami').textContent = `Dean, School of ${currentSchool}`;
+    const sel = document.getElementById('school');
+    sel.innerHTML = `<option value="${currentSchool}">School of ${currentSchool}</option>`;
+    await renderRoster();
+  } catch (err) {
+    log.innerHTML = `<div class="warn">› Login failed — check email and password.</div>`;
+  }
+});
+
+document.getElementById('logoutBtn').addEventListener('click', () => {
+  pb.authStore.clear();
+  currentSchool = null;
+  document.getElementById('appBody').style.display = 'none';
+  document.getElementById('loginPanel').style.display = 'block';
+  document.getElementById('loginPass').value = '';
+  document.getElementById('loginLog').innerHTML = '';
+});
+
+const drop = document.getElementById('drop');
+const fileInput = document.getElementById('fileInput');
+const thumbs = document.getElementById('thumbs');
+
+drop.addEventListener('click', () => fileInput.click());
+['dragover','dragleave','drop'].forEach(evt=>{
+  drop.addEventListener(evt, e=>{
+    e.preventDefault();
+    drop.classList.toggle('drag', evt==='dragover');
+  });
+});
+drop.addEventListener('drop', e=>{
+  handleFiles(e.dataTransfer.files);
+});
+fileInput.addEventListener('change', e=> handleFiles(e.target.files));
+
+function handleFiles(files){
+  [...files].forEach(f=>{
+    uploadedCount++;
+    const div = document.createElement('div');
+    div.className = 'thumb';
+    div.textContent = f.name.slice(0,10);
+    thumbs.appendChild(div);
+  });
+}
+
+document.getElementById('runBtn').addEventListener('click', async () => {
+  const log = document.getElementById('log');
+  const school = currentSchool;
+  let text = document.getElementById('rawText').value;
+  let source = 'pasted_text';
+
+  log.innerHTML = '';
+  const steps = [];
+
+  if (uploadedCount > 0) {
+    steps.push({msg:`Simulated OCR pass on ${uploadedCount} image(s)...`, cls:''});
+    source = 'image_ocr';
+    if (!text.trim()) {
+      text = `sample.student${Math.floor(Math.random()*90+10)}@aun.edu.ng, someone@gmail.com`;
+    }
+  }
+
+  const found = [...new Set(text.match(emailRegex) || [])];
+
+  if (found.length === 0) {
+    steps.push({msg:'No email pattern matched. Paste text or upload an image.', cls:'warn'});
+    renderLog(steps);
+    return;
+  }
+
+  steps.push({msg:`Regex matched ${found.length} address(es): ${found.join(', ')}`, cls:'ok'});
+  renderLog(steps);
+
+  try {
+    for (const email of found) {
+      const domain = email.split('@')[1].toLowerCase();
+      const isSchool = domain === SCHOOL_DOMAIN;
+      const isExternal = EXTERNAL_DOMAINS.includes(domain);
+      const tag = isSchool ? 'aun.edu.ng' : (isExternal ? domain : 'other');
+      await pb.collection('students').create({ email, domain_tag: tag, school, source });
+    }
+    steps.push({msg:`Saved ${found.length} record(s) to the database, under ${school}.`, cls:'ok'});
+    renderLog(steps);
+    await renderRoster();
+  } catch (err) {
+    steps.push({msg:'Save failed — check the server connection and schema.', cls:'warn'});
+    renderLog(steps);
+  }
+});
+
+function renderLog(steps){
+  const log = document.getElementById('log');
+  log.innerHTML = steps.map(s=>`<div class="${s.cls}">› ${s.msg}</div>`).join('');
+}
+
+async function renderRoster(){
+  const body = document.getElementById('rosterBody');
+  const empty = document.getElementById('emptyMsg');
+  const count = document.getElementById('count');
+
+  const records = await pb.collection('students').getFullList({
+    filter: `school = "${currentSchool}"`,
+    sort: '-created'
+  });
+
+  count.textContent = records.length ? `(${records.length})` : '';
+  if (records.length === 0){
+    empty.style.display = 'block';
+    body.innerHTML = '';
+    return;
+  }
+  empty.style.display = 'none';
+  body.innerHTML = records.map(r=>`
+    <tr>
+      <td>${r.email}</td>
+      <td><span class="tag">${r.domain_tag}</span></td>
+      <td><span class="tag">${r.school}</span></td>
+      <td>${new Date(r.created).toLocaleTimeString()}</td>
+    </tr>
+  `).join('');
+}
+</script>
+</body>
+</html>
